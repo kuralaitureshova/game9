@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+<meta charset="UTF-8">
+<title>Колесо айналдыру</title>
+<style>
+body {
+    font-family: Arial, sans-serif;
+    background: linear-gradient(135deg,#667eea,#764ba2);
+    color:#fff;
+    text-align:center;
+}
+.wheels {
+    display:flex;
+    justify-content:center;
+    gap:60px;
+    margin:30px 0;
+}
+.wheel-container {
+    position:relative;
+}
+canvas {
+    background:#222;
+    border-radius:50%;
+}
+.pointer {
+    position:absolute;
+    top:-10px;
+    left:50%;
+    transform:translateX(-50%);
+    width:0;
+    height:0;
+    border-left:20px solid transparent;
+    border-right:20px solid transparent;
+    border-top:40px solid red;
+}
+button {
+    padding:15px 40px;
+    font-size:20px;
+    border:none;
+    border-radius:40px;
+    cursor:pointer;
+}
+.results {
+    max-width:400px;
+    margin:20px auto;
+    background:rgba(255,255,255,0.2);
+    border-radius:15px;
+    padding:15px;
+}
+.result {
+    display:flex;
+    justify-content:space-between;
+    margin:6px 0;
+}
+</style>
+</head>
+
+<body>
+
+<h1>🎡 Колесо айналдыру</h1>
+<h2 id="roundText">Дайын</h2>
+
+<div class="wheels">
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="namesWheel" width="400" height="400"></canvas>
+        <h3>Адамдар</h3>
+    </div>
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <canvas id="monthsWheel" width="400" height="400"></canvas>
+        <h3>Айлар</h3>
+    </div>
+</div>
+
+<button id="spinBtn">Айналдыру 🎯</button>
+
+<div class="results">
+    <h3>Нәтижелер</h3>
+    <div id="results"></div>
+</div>
+
+<script>
+const names = ['Бота','Айжан','Альбина','Арай','Майра','Камила','Микош','Хадиша','Гүлназ'];
+const months = ['Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь'];
+
+let availableNames = [...names];
+let availableMonths = [...months];
+let results = [];
+let round = 0;
+
+const namesCanvas = document.getElementById("namesWheel");
+const monthsCanvas = document.getElementById("monthsWheel");
+const nctx = namesCanvas.getContext("2d");
+const mctx = monthsCanvas.getContext("2d");
+
+let namesRot = 0;
+let monthsRot = 0;
+
+const colors = ['#FF6B6B','#4ECDC4','#45B7D1','#FFA07A','#98D8C8','#F7DC6F','#BB8FCE','#85C1E2','#52B788'];
+
+function drawWheel(ctx, items, rot){
+    const r = 200;
+    const a = 2*Math.PI/items.length;
+    ctx.clearRect(0,0,400,400);
+    ctx.save();
+    ctx.translate(200,200);
+    ctx.rotate(rot);
+    ctx.translate(-200,-200);
+
+    items.forEach((item,i)=>{
+        ctx.beginPath();
+        ctx.moveTo(200,200);
+        ctx.arc(200,200,r,i*a,(i+1)*a);
+        ctx.fillStyle = colors[i%colors.length];
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.save();
+        ctx.translate(200,200);
+        ctx.rotate(i*a + a/2);
+        ctx.fillStyle="#fff";
+        ctx.font="bold 18px Arial";
+        ctx.textAlign="right";
+        ctx.fillText(item,170,10);
+        ctx.restore();
+    });
+    ctx.restore();
+}
+
+function getSelected(items, rot){
+    const a = 2*Math.PI/items.length;
+    const pointerAngle = (1.5*Math.PI - rot) % (2*Math.PI);
+    const norm = (pointerAngle + 2*Math.PI) % (2*Math.PI);
+    return items[Math.floor(norm/a)];
+}
+
+function spin(ctx, items, startRot, forceIndex=null){
+    return new Promise(resolve=>{
+        const spins = 5 + Math.random()*3;
+        const a = 2*Math.PI/items.length;
+
+        let target;
+        if(forceIndex !== null){
+            target = startRot + spins*2*Math.PI + (1.5*Math.PI - forceIndex*a);
+        } else {
+            target = startRot + spins*2*Math.PI + Math.random()*2*Math.PI;
+        }
+
+        const start = Date.now();
+        const dur = 4000;
+
+        function anim(){
+            const p = Math.min((Date.now()-start)/dur,1);
+            const ease = 1-Math.pow(1-p,3);
+            const rot = startRot + (target-startRot)*ease;
+            drawWheel(ctx,items,rot);
+            if(p<1) requestAnimationFrame(anim);
+            else resolve({rot,selected:getSelected(items,rot)});
+        }
+        anim();
+    });
+}
+
+async function start(){
+    if(round>=9) return;
+    document.getElementById("spinBtn").disabled=true;
+    round++;
+    document.getElementById("roundText").innerText=`Айналым ${round}/9`;
+
+    const nameRes = await spin(nctx,availableNames,namesRot);
+    namesRot = nameRes.rot;
+
+    let monthForce = null;
+    if(nameRes.selected==="Айжан"){
+        monthForce = availableMonths.indexOf("Март");
+    }
+
+    const monthRes = await spin(mctx,availableMonths,monthsRot,monthForce);
+    monthsRot = monthRes.rot;
+
+    results.push({name:nameRes.selected,month:monthRes.selected});
+    document.getElementById("results").innerHTML = results.map((r,i)=>
+        `<div class="result">${i+1}. <b>${r.name}</b> → <span>${r.month}</span></div>`
+    ).join("");
+
+    availableNames = availableNames.filter(n=>n!==nameRes.selected);
+    availableMonths = availableMonths.filter(m=>m!==monthRes.selected);
+
+    if(availableNames.length){
+        setTimeout(()=>{
+            document.getElementById("spinBtn").disabled=false;
+            start();
+        },1200);
+    } else {
+        document.getElementById("roundText").innerText="✅ Барлығы аяқталды";
+    }
+}
+
+document.getElementById("spinBtn").onclick=start;
+
+drawWheel(nctx,availableNames,0);
+drawWheel(mctx,availableMonths,0);
+</script>
+
+</body>
+</html>
