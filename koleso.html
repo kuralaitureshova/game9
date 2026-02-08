@@ -1,0 +1,413 @@
+<!DOCTYPE html>
+<html lang="kk">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Колесо айналдыру</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            color: white;
+        }
+
+        h1 {
+            margin: 20px 0;
+            font-size: 2.5em;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .main-content {
+            display: flex;
+            gap: 30px;
+            align-items: flex-start;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .wheels-container {
+            display: flex;
+            gap: 50px;
+            margin: 30px 0;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        .wheel-wrapper {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .wheel-title {
+            font-size: 1.5em;
+            margin-bottom: 20px;
+            font-weight: bold;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 400px;
+            height: 400px;
+        }
+
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            border-radius: 50%;
+            box-shadow: 0 0 30px rgba(0,0,0,0.5);
+        }
+
+        .pointer {
+            position: absolute;
+            top: -10px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #ff4444;
+            z-index: 10;
+            filter: drop-shadow(0 2px 5px rgba(0,0,0,0.3));
+        }
+
+        .center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 60px;
+            height: 60px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 0 20px rgba(0,0,0,0.3);
+            z-index: 5;
+        }
+
+        .results-container {
+            padding: 20px;
+            background: rgba(255,255,255,0.15);
+            backdrop-filter: blur(10px);
+            border-radius: 20px;
+            min-width: 320px;
+            max-width: 350px;
+            box-shadow: 0 5px 30px rgba(0,0,0,0.3);
+            max-height: 650px;
+            overflow-y: auto;
+        }
+
+        .results-title {
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            text-align: center;
+        }
+
+        .result-item {
+            padding: 10px 12px;
+            margin: 6px 0;
+            background: rgba(255,255,255,0.2);
+            border-radius: 10px;
+            font-size: 1em;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .button-container {
+            margin: 30px 0;
+            width: 100%;
+            text-align: center;
+        }
+
+        button {
+            padding: 15px 40px;
+            font-size: 1.3em;
+            font-weight: bold;
+            background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 5px 20px rgba(0,0,0,0.3);
+            transition: transform 0.2s, box-shadow 0.2s;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 7px 25px rgba(0,0,0,0.4);
+        }
+
+        button:active {
+            transform: translateY(0);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+
+        .result-name {
+            font-weight: bold;
+            color: #ffd700;
+        }
+
+        .result-month {
+            color: #90EE90;
+        }
+
+        .current-round {
+            text-align: center;
+            font-size: 1.5em;
+            margin: 20px 0;
+            font-weight: bold;
+        }
+
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <h1>🎡 Колесо айналдыру</h1>
+    
+    <div class="current-round" id="currentRound">Дайын</div>
+
+    <div class="main-content">
+        <div class="wheels-container">
+            <div class="wheel-wrapper">
+                <div class="wheel-title">Адамдар</div>
+                <div class="wheel-container">
+                    <div class="pointer"></div>
+                    <canvas id="namesWheel" width="400" height="400"></canvas>
+                    <div class="center-circle"></div>
+                </div>
+            </div>
+
+            <div class="wheel-wrapper">
+                <div class="wheel-title">Айлар</div>
+                <div class="wheel-container">
+                    <div class="pointer"></div>
+                    <canvas id="monthsWheel" width="400" height="400"></canvas>
+                    <div class="center-circle"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="results-container" id="resultsContainer">
+            <div class="results-title">📋 Нәтижелер</div>
+            <div id="resultsList"></div>
+        </div>
+    </div>
+
+    <div class="button-container">
+        <button id="spinButton" onclick="startSpinning()">Айналдыру 🎯</button>
+    </div>
+
+    <script>
+        const names = ['Бота', 'Айжан', 'Альбина', 'Арай', 'Майра', 'Камила', 'Микош', 'Хадиша', 'Гүлназ'];
+        const months = ['Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь'];
+        
+        const colors = ['#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2', '#F8B739', '#52B788'];
+        
+        let currentRound = 0;
+        let results = [];
+        let availableNames = [...names];
+        let availableMonths = [...months];
+        
+        const namesCanvas = document.getElementById('namesWheel');
+        const monthsCanvas = document.getElementById('monthsWheel');
+        const namesCtx = namesCanvas.getContext('2d');
+        const monthsCtx = monthsCanvas.getContext('2d');
+        
+        let namesRotation = 0;
+        let monthsRotation = 0;
+
+        function drawWheel(ctx, items, rotation) {
+            const centerX = 200;
+            const centerY = 200;
+            const radius = 200;
+            const anglePerItem = (2 * Math.PI) / items.length;
+
+            ctx.clearRect(0, 0, 400, 400);
+            ctx.save();
+            ctx.translate(centerX, centerY);
+            ctx.rotate(rotation);
+            ctx.translate(-centerX, -centerY);
+
+            for (let i = 0; i < items.length; i++) {
+                const startAngle = i * anglePerItem;
+                const endAngle = startAngle + anglePerItem;
+
+                // Колесо секциясын сурет салу
+                ctx.beginPath();
+                ctx.moveTo(centerX, centerY);
+                ctx.arc(centerX, centerY, radius, startAngle, endAngle);
+                ctx.closePath();
+                ctx.fillStyle = colors[i % colors.length];
+                ctx.fill();
+                ctx.strokeStyle = 'white';
+                ctx.lineWidth = 3;
+                ctx.stroke();
+
+                // Текстті қосу
+                ctx.save();
+                ctx.translate(centerX, centerY);
+                ctx.rotate(startAngle + anglePerItem / 2);
+                ctx.textAlign = 'right';
+                ctx.fillStyle = 'white';
+                ctx.font = 'bold 18px Arial';
+                ctx.shadowColor = 'rgba(0,0,0,0.5)';
+                ctx.shadowBlur = 3;
+                ctx.fillText(items[i], radius - 30, 10);
+                ctx.restore();
+            }
+
+            ctx.restore();
+        }
+
+        function getSelectedItem(items, rotation) {
+            const anglePerItem = (2 * Math.PI) / items.length;
+            // Стрелка жоғарыда (12 сағат), сондықтан 0 градустан бастаймыз
+            const normalizedRotation = (rotation % (2 * Math.PI) + 2 * Math.PI) % (2 * Math.PI);
+            // Стрелка үшін бұрышты есептеу (жоғарыдан сағат тіліне қарсы)
+            const pointerAngle = (2 * Math.PI - normalizedRotation) % (2 * Math.PI);
+            let index = Math.floor(pointerAngle / anglePerItem) % items.length;
+            return items[index];
+        }
+
+        function animateWheel(ctx, items, startRotation, targetRotation, duration, callback) {
+            const startTime = Date.now();
+            
+            function animate() {
+                const currentTime = Date.now();
+                const elapsed = currentTime - startTime;
+                const progress = Math.min(elapsed / duration, 1);
+                
+                // Easing функциясы (ease-out)
+                const easeOut = 1 - Math.pow(1 - progress, 3);
+                
+                const currentRotation = startRotation + (targetRotation - startRotation) * easeOut;
+                drawWheel(ctx, items, currentRotation);
+                
+                if (progress < 1) {
+                    requestAnimationFrame(animate);
+                } else {
+                    if (callback) callback(currentRotation);
+                }
+            }
+            
+            animate();
+        }
+
+        async function spinWheel(ctx, items, startRotation, isAizhan = false) {
+            const spins = 5 + Math.random() * 3; // 5-8 толық айналым
+            
+            let targetRotation;
+            if (isAizhan) {
+                // Айжанды Март айына түсіру
+                const anglePerItem = (2 * Math.PI) / items.length;
+                const martIndex = items.indexOf('Март');
+                if (martIndex !== -1) {
+                    // Стрелка жоғарыда болғандықтан, Мартты жоғарыға келтіру керек
+                    const targetAngle = martIndex * anglePerItem;
+                    targetRotation = startRotation + spins * 2 * Math.PI + targetAngle;
+                } else {
+                    const randomAngle = Math.random() * 2 * Math.PI;
+                    targetRotation = startRotation + spins * 2 * Math.PI + randomAngle;
+                }
+            } else {
+                const randomAngle = Math.random() * 2 * Math.PI;
+                targetRotation = startRotation + spins * 2 * Math.PI + randomAngle;
+            }
+            
+            const duration = 4000; // 4 секунд
+            
+            return new Promise(resolve => {
+                animateWheel(ctx, items, startRotation, targetRotation, duration, (finalRotation) => {
+                    const selected = getSelectedItem(items, finalRotation);
+                    resolve({ selected, finalRotation });
+                });
+            });
+        }
+
+        async function startSpinning() {
+            if (currentRound >= names.length) {
+                alert('Барлық айналымдар аяқталды!');
+                return;
+            }
+
+            document.getElementById('spinButton').disabled = true;
+            currentRound++;
+            document.getElementById('currentRound').textContent = `Айналым ${currentRound} / ${names.length}`;
+
+            // Алдымен есімді айналдырамыз
+            const nameResult = await spinWheel(namesCtx, availableNames, namesRotation, false);
+            namesRotation = nameResult.finalRotation;
+
+            // Айжан шыққан болса, айды Мартқа түсіреміз
+            const isAizhan = nameResult.selected === 'Айжан';
+
+            // Содан кейін айды айналдырамыз
+            const monthResult = await spinWheel(monthsCtx, availableMonths, monthsRotation, isAizhan);
+            monthsRotation = monthResult.finalRotation;
+
+            // Нәтижені қосу
+            results.push({
+                name: nameResult.selected,
+                month: monthResult.selected
+            });
+
+            // Нәтижелерді көрсету
+            displayResults();
+
+            // Таңдалған элементтерді алып тастау
+            availableNames = availableNames.filter(n => n !== nameResult.selected);
+            availableMonths = availableMonths.filter(m => m !== monthResult.selected);
+
+            // Келесі айналым автоматты түрде іске қосылады
+            if (availableNames.length > 0) {
+                setTimeout(() => {
+                    document.getElementById('spinButton').disabled = false;
+                    startSpinning(); // Автоматты түрде келесі айналым
+                }, 1500);
+            } else {
+                document.getElementById('currentRound').textContent = '✅ Барлық айналымдар аяқталды!';
+                document.getElementById('spinButton').style.display = 'none';
+            }
+        }
+
+        function displayResults() {
+            const resultsList = document.getElementById('resultsList');
+            resultsList.innerHTML = '';
+            
+            results.forEach((result, index) => {
+                const div = document.createElement('div');
+                div.className = 'result-item';
+                div.innerHTML = `
+                    <span>${index + 1}. <span class="result-name">${result.name}</span></span>
+                    <span>→</span>
+                    <span class="result-month">${result.month}</span>
+                `;
+                resultsList.appendChild(div);
+            });
+        }
+
+        // Бастапқы колесоларды сурет салу
+        drawWheel(namesCtx, availableNames, namesRotation);
+        drawWheel(monthsCtx, availableMonths, monthsRotation);
+    </script>
+</body>
+</html>
